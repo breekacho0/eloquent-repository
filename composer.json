@@ -1,0 +1,50 @@
+{
+    "name": "breekacho0/eloquent-repository",
+    "description": "Typed Eloquent repositories: criteria, sorting, projections and guarded mass writes",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "breekacho0",
+            "homepage": "https://github.com/breekacho0"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "breekacho0/eloquent-relation-paths": "^0.1",
+        "illuminate/database": "^11.27.1|^12.0|^13.0",
+        "illuminate/support": "^11.27.1|^12.0|^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/breekacho0/eloquent-relation-paths"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Breekacho0\\EloquentRepository\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Breekacho0\\EloquentRepository\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit --exclude-group=mysql",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "format": "vendor/bin/pint"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
