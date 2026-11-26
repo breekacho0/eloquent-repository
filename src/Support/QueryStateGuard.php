@@ -74,6 +74,7 @@ final class QueryStateGuard
     }
 
     /**
+     * @param  QueryBuilder|Builder<*>  $target
      * @return array<array-key, mixed>
      */
     private static function afterCallbacks(QueryBuilder|Builder $target): array

@@ -18,7 +18,8 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Smoke run of mass writes on MySQL: a real smoke_tasks table, the self-relation generatedCopies
  * (parent_task_id) and an integer key. Needs DB_CONNECTION=mysql plus DB_HOST, DB_PORT, DB_DATABASE,
- * DB_USERNAME and DB_PASSWORD; otherwise the tests are skipped.
+ * DB_USERNAME and DB_PASSWORD; otherwise the tests are skipped. The table is created and dropped
+ * in the database named by DB_DATABASE, so point it at a disposable database.
  */
 #[Group('mysql')]
 final class MassWriteMySqlSmokeTest extends TestCase
@@ -45,6 +46,7 @@ final class MassWriteMySqlSmokeTest extends TestCase
 
         Schema::dropIfExists('smoke_tasks');
         Schema::create('smoke_tasks', static function (Blueprint $table): void {
+            $table->engine = 'InnoDB';
             $table->id();
             $table->string('status');
             $table->string('provider');
@@ -197,6 +199,8 @@ final class MassWriteMySqlSmokeTest extends TestCase
     }
 
     /**
+     * @phpstan-impure
+     *
      * @return array<int, string>
      */
     private static function statuses(): array

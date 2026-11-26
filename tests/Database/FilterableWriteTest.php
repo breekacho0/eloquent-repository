@@ -136,7 +136,9 @@ final class FilterableWriteTest extends TestCase
 
         self::assertSame(1, $repository->incrementFor(self::account(2), 'views', 4));
         self::assertSame(1, $repository->decrementFor(self::account(2), 'views', 1));
-        self::assertSame(3, (int) DB::table('criteria_orders')->where('id', 4)->value('views'));
+        /** @var int|string $views */
+        $views = DB::table('criteria_orders')->where('id', 4)->value('views');
+        self::assertSame(3, (int) $views);
     }
 
     public function test_step_must_be_positive_and_issues_no_sql(): void
@@ -491,7 +493,7 @@ final class FilterableWriteTest extends TestCase
     }
 
     /**
-     * @return list<mixed>
+     * @return array<array-key, mixed>
      */
     private static function column(string $name): array
     {

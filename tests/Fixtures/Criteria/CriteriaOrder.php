@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder;
 
+/**
+ * @property string $status
+ */
 final class CriteriaOrder extends Model
 {
     protected $table = 'criteria_orders';

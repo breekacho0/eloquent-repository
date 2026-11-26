@@ -47,7 +47,7 @@ final class MassWriteSemanticsTest extends TestCase
 
         $this->fired = [];
         foreach (['saving', 'saved', 'updating', 'updated', 'deleting', 'deleted', 'trashed', 'retrieved'] as $event) {
-            AuditedSoftCriteriaOrder::registerModelEvent($event, function () use ($event): void {
+            AuditedSoftCriteriaOrder::listen($event, function () use ($event): void {
                 $this->fired[] = $event;
             });
         }

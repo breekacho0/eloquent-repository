@@ -19,6 +19,11 @@ final class AuditedSoftCriteriaOrder extends Model
 
     protected $fillable = ['account_id', 'status', 'type', 'attempts'];
 
+    public static function listen(string $event, \Closure $callback): void
+    {
+        self::registerModelEvent($event, $callback);
+    }
+
     /**
      * @param  Builder  $query
      */

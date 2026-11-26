@@ -46,6 +46,7 @@ final class FilterableWriteTest extends TestCase
 
     public function test_scoped_update_first_locks_keys_by_scope_and_criteria_group(): void
     {
+        /** @var list<array{query: string}> $queries */
         $queries = (new CriteriaOrder)->getConnection()->pretend(
             fn () => (new ScopedCriteriaOrderRepository)->updateFor(
                 static fn (CriteriaOrderCriteria $c): CriteriaOrderCriteria => $c->accountId(7),
@@ -72,6 +73,7 @@ final class FilterableWriteTest extends TestCase
         ];
 
         foreach ($writes as $operation => $write) {
+            /** @var list<array{query: string}> $queries */
             $queries = (new CriteriaOrder)->getConnection()->pretend($write);
 
             self::assertCount(1, $queries, $operation);

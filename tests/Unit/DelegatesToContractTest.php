@@ -24,6 +24,7 @@ final class DelegatesToContractTest extends TestCase
     {
         $repository = new class implements CriteriaOrderStatusReadsInterface
         {
+            // @phpstan-ignore return.unusedType (must mirror the nullable contract signature)
             public function statusOf(int $id): ?string
             {
                 return "status-{$id}";
@@ -46,6 +47,7 @@ final class DelegatesToContractTest extends TestCase
         $repository = $this->createMock(CriteriaOrderStatusReadRepositoryInterface::class);
         $repository->method('statusOf')->with(4)->willReturn('new');
 
+        // @phpstan-ignore method.notFound (the service delegates through __call)
         self::assertSame('new', self::serviceOver($repository, CriteriaOrderStatusReadRepositoryInterface::class)->statusOf(4));
     }
 
@@ -70,6 +72,7 @@ final class DelegatesToContractTest extends TestCase
     public function test_rejects_public_repository_method_not_on_contract(): void
     {
         $repository = new StatusReadCriteriaOrderRepository;
+        // @phpstan-ignore function.alreadyNarrowedType (asserts the repository exposes a method that the contract does not)
         self::assertTrue(method_exists($repository, 'updateFor'));
 
         $this->expectException(BadMethodCallException::class);
@@ -86,6 +89,7 @@ final class DelegatesToContractTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('does not implement');
 
+        // @phpstan-ignore method.notFound (the service delegates through __call)
         $service->statusOf(1);
     }
 
@@ -96,6 +100,7 @@ final class DelegatesToContractTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('must be an interface');
 
+        // @phpstan-ignore method.notFound (the service delegates through __call)
         $service->statusOf(1);
     }
 
@@ -106,6 +111,7 @@ final class DelegatesToContractTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('updatefor');
 
+        // @phpstan-ignore method.notFound (the service delegates through __call)
         $service->countFor(1);
     }
 

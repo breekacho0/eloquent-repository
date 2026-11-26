@@ -18,6 +18,37 @@ enum HelperStatus: string
     case Paid = 'paid';
 }
 
+/**
+ * @extends Criteria<Builder<CriteriaOrder>>
+ */
+final class HelperCriteria extends Criteria
+{
+    public function apply(\Closure $callback): static
+    {
+        $callback($this);
+
+        return $this;
+    }
+
+    public function callWhere(string $column, mixed $operatorOrValue, mixed $value = null): static
+    {
+        return func_num_args() === 2
+            ? $this->where($column, $operatorOrValue)
+            : $this->where($column, $operatorOrValue, $value);
+    }
+
+    /** @param list<int|string|\BackedEnum> $values */
+    public function callWhereIn(string $column, array $values): static
+    {
+        return $this->whereIn($column, $values);
+    }
+
+    public function callIfSet(mixed $value): static
+    {
+        return $this->ifSet($value, fn (mixed $v) => $this->where('flag', $v));
+    }
+}
+
 final class CriteriaSortingHelpersTest extends TestCase
 {
     /** @var \Closure(): void */
@@ -40,7 +71,7 @@ final class CriteriaSortingHelpersTest extends TestCase
     public function test_where_qualifies_column_and_two_argument_form_is_equality(): void
     {
         $query = $this->query();
-        $this->criteria($query)->apply(static fn (object $c) => $c->callWhere('status', 'new'));
+        $this->criteria($query)->apply(static fn (HelperCriteria $c) => $c->callWhere('status', 'new'));
 
         self::assertSame('select * from `criteria_orders` where `criteria_orders`.`status` = ?', $query->toSql());
         self::assertSame(['new'], $query->getQuery()->getBindings());
@@ -50,7 +81,7 @@ final class CriteriaSortingHelpersTest extends TestCase
     {
         $query = $this->query();
         $criteria = $this->criteria($query);
-        $criteria->apply(static fn (object $c) => $c->callWhere('number', 'like', 'a%'));
+        $criteria->apply(static fn (HelperCriteria $c) => $c->callWhere('number', 'like', 'a%'));
 
         self::assertSame('select * from `criteria_orders` where `criteria_orders`.`number` like ?', $query->toSql());
         self::assertSame(['a%'], $query->getQuery()->getBindings());
@@ -66,8 +97,8 @@ final class CriteriaSortingHelpersTest extends TestCase
 
         foreach ($cases as $case) {
             $query = $this->query();
-            $args = $case[0] === 'x' && $case[1] === null ? ['x', null] : ['x', $case[1], null];
-            $this->criteria($query)->apply(static fn (object $c) => $c->callWhere(...$args));
+            $args = $case[1] === null ? ['x', null] : ['x', $case[1], null];
+            $this->criteria($query)->apply(static fn (HelperCriteria $c) => $c->callWhere(...$args));
 
             self::assertSame('select * from `criteria_orders` where `criteria_orders`.`x` '.$case[2], $query->toSql());
             self::assertSame([], $query->getQuery()->getBindings());
@@ -78,8 +109,8 @@ final class CriteriaSortingHelpersTest extends TestCase
     {
         $query = $this->query();
         $criteria = $this->criteria($query);
-        $criteria->apply(static fn (object $c) => $c->callWhere('status', HelperStatus::Paid));
-        $criteria->apply(static fn (object $c) => $c->callWhereIn('type', [HelperStatus::Paid, 'x']));
+        $criteria->apply(static fn (HelperCriteria $c) => $c->callWhere('status', HelperStatus::Paid));
+        $criteria->apply(static fn (HelperCriteria $c) => $c->callWhereIn('type', [HelperStatus::Paid, 'x']));
 
         self::assertSame(
             'select * from `criteria_orders` where `criteria_orders`.`status` = ? and `criteria_orders`.`type` in (?, ?)',
@@ -92,14 +123,14 @@ final class CriteriaSortingHelpersTest extends TestCase
     {
         foreach ([0, '', false] as $value) {
             $query = $this->query();
-            $this->criteria($query)->apply(static fn (object $c) => $c->callIfSet($value));
+            $this->criteria($query)->apply(static fn (HelperCriteria $c) => $c->callIfSet($value));
 
             self::assertSame('select * from `criteria_orders` where `criteria_orders`.`flag` = ?', $query->toSql());
             self::assertSame([$value], $query->getQuery()->getBindings());
         }
 
         $query = $this->query();
-        $this->criteria($query)->apply(static fn (object $c) => $c->callIfSet(null));
+        $this->criteria($query)->apply(static fn (HelperCriteria $c) => $c->callIfSet(null));
 
         self::assertSame('select * from `criteria_orders`', $query->toSql());
     }
@@ -148,34 +179,8 @@ final class CriteriaSortingHelpersTest extends TestCase
     /**
      * @param  Builder<CriteriaOrder>  $query
      */
-    private function criteria(Builder $query): object
+    private function criteria(Builder $query): HelperCriteria
     {
-        return new class($query) extends Criteria
-        {
-            public function apply(\Closure $callback): static
-            {
-                $callback($this);
-
-                return $this;
-            }
-
-            public function callWhere(string $column, mixed $operatorOrValue, mixed $value = null): static
-            {
-                return func_num_args() === 2
-                    ? $this->where($column, $operatorOrValue)
-                    : $this->where($column, $operatorOrValue, $value);
-            }
-
-            /** @param list<int|string|\BackedEnum> $values */
-            public function callWhereIn(string $column, array $values): static
-            {
-                return $this->whereIn($column, $values);
-            }
-
-            public function callIfSet(mixed $value): static
-            {
-                return $this->ifSet($value, fn (mixed $v) => $this->where('flag', $v));
-            }
-        };
+        return new HelperCriteria($query);
     }
 }

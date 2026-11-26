@@ -25,7 +25,7 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Every public method of every v2 sorting class must change only ORDER BY; Repository applies
+ * Every public method of every sorting class must change only ORDER BY; Repository applies
  * the sorting under QueryStateGuard. A new public method without an entry in the argument map fails the test.
  */
 final class SortingOrderOnlyCoverageTest extends TestCase
@@ -138,7 +138,9 @@ final class SortingOrderOnlyCoverageTest extends TestCase
             'withoutGlobalScopes' => static fn (CriteriaOrderQuery $b): mixed => $b->withoutGlobalScopes(),
             'withoutGlobalScope' => static fn (CriteriaOrderQuery $b): mixed => $b->withoutGlobalScope(SoftDeletingScope::class),
             'withGlobalScope' => static fn (CriteriaOrderQuery $b): mixed => $b->withGlobalScope('extra', static fn (Builder $q): mixed => $q->where('x', 1)),
+            // @phpstan-ignore method.notFound (scope macros are resolved at runtime through the global scope)
             'withTrashed' => static fn (CriteriaOrderQuery $b): mixed => $b->withTrashed(),
+            // @phpstan-ignore method.notFound (scope macros are resolved at runtime through the global scope)
             'onlyTrashed' => static fn (CriteriaOrderQuery $b): mixed => $b->onlyTrashed(),
             'unionOrders' => static fn (CriteriaOrderQuery $b): mixed => $b->getQuery()->unionOrders = [['column' => 'id', 'direction' => 'asc']],
         ];

@@ -24,6 +24,7 @@ final class CriteriaOrderQuery extends Builder
     public function hasPaymentAttemptWith(string $status, string $type): static
     {
         return $this->whereHas(CriteriaOrderRelations::paymentAttempts()->name(), static function (Builder $query) use ($status, $type): void {
+            /** @var Builder<*> $query */
             if (! $query instanceof PaymentAttemptQuery) {
                 throw new LogicException('PaymentAttempt must use PaymentAttemptQuery.');
             }

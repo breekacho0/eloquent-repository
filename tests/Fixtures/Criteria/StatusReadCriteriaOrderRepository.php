@@ -10,6 +10,7 @@ class StatusReadCriteriaOrderRepository extends PaginatedCriteriaOrderRepository
 {
     public function statusOf(int $id): ?string
     {
+        /** @var string|null $status */
         $status = $this->baseQuery()->whereKey($id)->value('status');
 
         return $status === null ? null : (string) $status;
@@ -17,9 +18,12 @@ class StatusReadCriteriaOrderRepository extends PaginatedCriteriaOrderRepository
 
     public function statusesFor(int $accountId, Closure $map): array
     {
+        /** @var array<array-key, string> $statuses */
+        $statuses = $this->baseQuery()->accountId($accountId)->orderBy('id')->pluck('status')->all();
+
         return array_values(array_map(
-            static fn (mixed $status): mixed => $map((string) $status),
-            $this->baseQuery()->accountId($accountId)->orderBy('id')->pluck('status')->all(),
+            static fn (string $status): mixed => $map($status),
+            $statuses,
         ));
     }
 }

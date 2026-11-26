@@ -176,6 +176,7 @@ final class GroupableTest extends TestCase
             }
         };
 
+        /** @var list<array{query: string}> $queries */
         $queries = (new CriteriaOrder)->getConnection()->pretend(fn () => $repository->groupFor(
             static fn (CriteriaOrderCriteria $c): CriteriaOrderCriteria => $c->accountId(7),
             Grouping::by('status')->aggregate(Aggregate::count('cnt')),

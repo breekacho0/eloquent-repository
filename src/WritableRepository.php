@@ -19,7 +19,7 @@ use LogicException;
 use Throwable;
 
 /**
- * A v2 repository with writes: the reads from Repository, mass writes by criteria and operations on a single record
+ * A repository with writes: the reads from Repository, mass writes by criteria and operations on a single record
  * by primary key. The lookup goes through baseQuery(), so the repository's access scope applies: a record
  * outside the scope counts as not found. The transaction of a mass write and of update/delete/forceDelete is opened
  * on the baseQuery() connection, and that of create on the connection of the model being saved. The callback is called after
@@ -121,7 +121,8 @@ abstract class WritableRepository extends Repository
     {
         $query = $this->writeQuery($criteria, 'delete');
 
-        return $this->writeByKeys($query, 'delete', static fn (Builder $q): int => (int) $q->delete(), $callback);
+        // Eloquent Builder::delete() is forwarded to the query builder and returns the affected row count.
+        return $this->writeByKeys($query, 'delete', static fn (Builder $q): int => (int) $q->delete(), $callback); // @phpstan-ignore cast.int
     }
 
     /**
@@ -193,6 +194,7 @@ abstract class WritableRepository extends Repository
 
         return $this->runInTransaction($query->getQuery()->getConnection(), function () use ($query, $operation, $statement, $verifyScope): int {
             $key = $query->getModel()->getQualifiedKeyName();
+            /** @var list<mixed> $ids */
             $ids = $query->clone()->lockForUpdate()->toBase()->pluck($key)->all();
 
             if ($ids === []) {

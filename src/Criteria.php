@@ -100,7 +100,8 @@ abstract class Criteria
                 QueryStateGuard::assertOnlyWhereChanged($before, $nested);
 
                 if (! QueryStateGuard::hasWhereChanges($before, $nested)) {
-                    throw EmptyCriteriaBranch::at($index);
+                    // Keys are always ints: anyOf() is not documented for named-argument spreading.
+                    throw EmptyCriteriaBranch::at($index); // @phpstan-ignore argument.type
                 }
 
                 $outer->getQuery()->addNestedWhereQuery(

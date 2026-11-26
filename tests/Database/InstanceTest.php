@@ -61,7 +61,7 @@ final class InstanceTest extends TestCase
     }
 
     /**
-     * @return list<mixed>
+     * @return array<array-key, mixed>
      */
     private static function column(string $name): array
     {
@@ -281,7 +281,7 @@ final class InstanceTest extends TestCase
         self::assertSame(0, $conn->transactionLevel());
         self::assertSame(0, DB::connection('instance_sqlite')->transactionLevel());
 
-        self::assertTrue($repository->create(['account_id' => 1, 'status' => 'x', 'type' => 'a'])?->exists ?? false);
+        self::assertTrue($repository->create(['account_id' => 1, 'status' => 'x', 'type' => 'a'])->exists ?? false);
         self::assertSame(['new', 'x'], $conn->table('criteria_orders')->pluck('status')->all());
         self::assertSame(['new', 'paid', 'new', 'new'], self::column('status'));
     }
@@ -315,7 +315,7 @@ final class InstanceTest extends TestCase
 
         self::assertFalse($called);
 
-        self::assertTrue($repository->create(['account_id' => 1, 'status' => 'x', 'type' => 'a'])?->exists ?? false);
+        self::assertTrue($repository->create(['account_id' => 1, 'status' => 'x', 'type' => 'a'])->exists ?? false);
         self::assertTrue($repository->update(1, ['type' => 'b']));
     }
 

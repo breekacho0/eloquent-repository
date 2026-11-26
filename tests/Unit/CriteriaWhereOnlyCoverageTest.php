@@ -17,7 +17,7 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Every public method of every v2 criteria class (and its delegate in the custom Builder)
+ * Every public method of every criteria class (and its delegate in the custom Builder)
  * must change only WHERE. A new public method without an entry in the argument map
  * fails the test.
  */

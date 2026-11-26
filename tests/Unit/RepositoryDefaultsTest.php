@@ -69,10 +69,10 @@ final class RepositoryDefaultsTest extends TestCase
         $repository = new UnsortedCriteriaOrderRepository;
         $sort = static fn (CriteriaOrderSorting $s): CriteriaOrderSorting => $s->id(Direction::Asc);
         $calls = [
-            'matchingFor' => static fn () => $repository->matchingFor(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, $sort),
-            'findFirstFor' => static fn () => $repository->findFirstFor(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, $sort),
-            'listWithTotal' => static fn () => $repository->listWithTotal(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, Page::of(1, 10), $sort),
-            'all' => static fn () => $repository->all(Projection::all(), static fn ($m) => $m, $sort),
+            'matchingFor' => static fn () => $repository->matchingFor(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, $sort), // @phpstan-ignore argument.type (a sort is passed on purpose to a repository without sorting)
+            'findFirstFor' => static fn () => $repository->findFirstFor(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, $sort), // @phpstan-ignore argument.type (a sort is passed on purpose to a repository without sorting)
+            'listWithTotal' => static fn () => $repository->listWithTotal(static fn ($c) => $c, Projection::all(), static fn ($m) => $m, Page::of(1, 10), $sort), // @phpstan-ignore argument.type (a sort is passed on purpose to a repository without sorting)
+            'all' => static fn () => $repository->all(Projection::all(), static fn ($m) => $m, $sort), // @phpstan-ignore argument.type (a sort is passed on purpose to a repository without sorting)
         ];
 
         foreach ($calls as $method => $call) {

@@ -146,7 +146,9 @@ final class CriteriaTest extends TestCase
             'withoutGlobalScopes' => static fn (CriteriaOrderQuery $b): mixed => $b->withoutGlobalScopes(),
             'withoutGlobalScope' => static fn (CriteriaOrderQuery $b): mixed => $b->withoutGlobalScope(SoftDeletingScope::class),
             'withGlobalScope' => static fn (CriteriaOrderQuery $b): mixed => $b->withGlobalScope('extra', static fn (Builder $q): mixed => $q->where('x', 1)),
+            // @phpstan-ignore method.notFound (scope macros are resolved at runtime through the global scope)
             'withTrashed' => static fn (CriteriaOrderQuery $b): mixed => $b->withTrashed(),
+            // @phpstan-ignore method.notFound (scope macros are resolved at runtime through the global scope)
             'onlyTrashed' => static fn (CriteriaOrderQuery $b): mixed => $b->onlyTrashed(),
         ];
 

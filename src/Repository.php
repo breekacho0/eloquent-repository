@@ -25,7 +25,7 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * Base v2 repository: all reads, without public write operations (writes live in WritableRepository).
+ * Base repository: all reads, without public write operations (writes live in WritableRepository).
  * An unsupported operation is refused through the default behaviour: a repository without makeCriteria()
  * does not accept criteria, without makeSorting() it does not accept sorting, without groupableColumns() it does not accept grouping.
  *
@@ -267,13 +267,16 @@ abstract class Repository
 
         foreach ($grouping->aggregates as $aggregate) {
             $argument = $aggregate->column === null ? '*' : $grammar->wrap($qualify($aggregate->column));
-            $query->selectRaw(sprintf(
+            // Only wrapped identifiers and a whitelisted function name are interpolated.
+            /** @var literal-string $expression */
+            $expression = sprintf(
                 '%s(%s%s) as %s',
                 strtoupper($aggregate->function),
                 $aggregate->distinct ? 'DISTINCT ' : '',
                 $argument,
                 $grammar->wrap($aggregate->alias),
-            ));
+            );
+            $query->selectRaw($expression);
         }
 
         $query->groupBy(array_map($qualify, $grouping->columns));
@@ -281,7 +284,9 @@ abstract class Repository
         $result = [];
 
         foreach ($query->get() as $row) {
-            $result[] = $map(new GroupRow(get_object_vars($row)));
+            /** @var array<string, mixed> $values */
+            $values = get_object_vars($row);
+            $result[] = $map(new GroupRow($values));
         }
 
         return $result;
