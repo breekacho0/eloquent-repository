@@ -1,10 +1,8 @@
 * text=auto eol=lf
 
 /tests export-ignore
-/docs export-ignore
 /.github export-ignore
 /phpunit.xml.dist export-ignore
 /phpstan.neon.dist export-ignore
 /pint.json export-ignore
 /.editorconfig export-ignore
-/AGENTS.md export-ignore
