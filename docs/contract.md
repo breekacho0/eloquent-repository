@@ -39,8 +39,8 @@ Relation types (`RelationPath`, `RelationLoad` and so on) come from
  */
 ```
 
-- You must pass `TBuilder` and `TCriteria`. PHPStan 2.2.5 doesn't apply a default that refers to another
-  template. `TBuilder = Builder<TModel>` resolves from the bound, not from the `TModel` you pass.
+- You must pass `TBuilder` and `TCriteria`. PHPStan ignores a template default that mentions another template.
+  A default of `Builder<TModel>` would become `Builder<Model>`, not `Builder<Order>`, so you write both types yourself.
 - A repository without criteria names the placeholder: `@extends Repository<Order, Builder<Order>, NoCriteria<Builder<Order>>>`.
 - `TSort` defaults to `NoSorting`, so a repository without sorting leaves it out.
 - The bound `Criteria<TBuilder>` ties the criteria to the repository's builder. Criteria over another query class
@@ -65,8 +65,10 @@ capability registry.
   return type can be the base class or the concrete class. The docblock `@return TCriteria` is inherited.
 - For `chunkByCursor()` the "has no criteria" refusal comes at the call, not at the first iteration. For
   `listWithTotal()` the sorting refusal comes before the count.
-- `modelClass()` comes from `newQuery()` and isn't overridable. `withRelations(TBuilder, RelationLoad ...$loads)`
-  is a protected helper for your own read methods.
+- `modelClass()` comes from `newQuery()`, so you don't need to override it. `withRelations(TBuilder, RelationLoad ...$loads)`
+  and `matching($criteria)` are protected helpers for your own read methods. `matchingFor()` has no lock parameter.
+  For a read under a lock, write a named method over `matching()`, run it inside the caller's transaction, sort it
+  deterministically and pass the result through a mapper.
 - Writes exist only on `WritableRepository`. `Repository` has no `create`, `update`, `delete`, `forceDelete`,
   `updateFor`, `incrementFor`, `decrementFor` or `deleteFor`, and PHPStan reports `method.notFound`. Choose
   `WritableRepository` only when something needs to write.
@@ -99,8 +101,8 @@ public `where()` or `by()` would let callers filter and sort by any column.
 `onlyTrashed`) and must not register before or after query callbacks. For related records use `whereHas`,
 `whereExists` or `whereHasPath()`.
 
-A nested group doesn't enforce this by itself. Laravel moves `WHERE` conditions and eager loads out of the group
-and silently loses the rest. So `Repository::applyCriteria()` checks the whole group at runtime. It takes a
+A nested group doesn't enforce this by itself. Laravel keeps only the `WHERE` conditions and eager loads from the
+group. It silently drops the rest, such as a `join` or a `select`. So `Repository::applyCriteria()` checks the whole group at runtime. It takes a
 snapshot before the callback and calls `QueryStateGuard::assertOnlyWhereChanged()` after it. Any other change,
 including `with()`, a scope change or a `join`, throws `LogicException('Criteria changed non-WHERE query state "..."')`
 in every environment.
@@ -119,7 +121,8 @@ an empty branch would narrow instead of widen. `QueryStateGuard` checks each bra
   `hasPaymentAttemptWith($status, $type)` means "at least one attempt matches both". Clear domain names such as
   `hasPaidCardPayment()` work as well.
 - Name methods after conditions, not operations: `$c->expiredCards()`.
-- An optional filter takes `null`. "Is NULL" is a separate explicit method.
+- An optional filter takes `null`. "Is NULL" is a separate explicit method. A filter the scenario requires takes a
+  non-nullable parameter, so a missing value is a type error and not a silently wider result.
 - A `null` in an `anyOf()` branch that adds nothing still throws `EmptyCriteriaBranch`, and a mass write with
   entirely empty criteria still throws `EmptyCriteriaForWrite`.
 - If your input is an array of filters, convert it at the HTTP boundary with an explicit map. Don't dispatch to
@@ -190,7 +193,7 @@ incrementFor(Closure $criteria, string $column, int $amount = 1, array $extra = 
 decrementFor(Closure $criteria, string $column, int $amount = 1, array $extra = [], ?Closure $callback = null): int|false
 deleteFor(Closure $criteria, ?Closure $callback = null): int|false
 
-// WritableRepository: writes by key; callback is Closure(TModel): (bool|void)
+// WritableRepository: single-record writes; callback is Closure(TModel): (bool|void)
 create(array $attributes, ?Closure $callback = null): ?Model // TModel|null
 update(int $id, array $attributes, ?Closure $callback = null): bool
 delete(int $id, ?Closure $callback = null): bool
@@ -203,7 +206,7 @@ forceDelete(int $id, ?Closure $callback = null): bool
   projection: `*`, `<own table>.*`, or a column whose result name is the key (`other.*` doesn't count). Otherwise
   you get `ProjectionMissingPrimaryKey`. The chunk size, the criteria and the key are checked at the call, before
   the first iteration. The size must be at least 1. It is correct only with one row per root key, so
-  `baseQuery()` must have no `JOIN`.
+  `baseQuery()` must have no `JOIN` or `groupBy`.
 - **`listWithTotal`** calls the criteria closure once. The total ignores sorting and eager loads. The total and the
   page come from one configured query but two statements, without a shared database snapshot.
   Criteria must not add `groupBy` or `having`, which would make `count()` wrong. `WHERE`-only criteria guarantee that.
@@ -234,11 +237,12 @@ forceDelete(int $id, ?Closure $callback = null): bool
    least 1. An empty `$values` throws `InvalidArgumentException`.
 4. **Transaction.** The write runs through `ConnectionInterface::transaction()`. Mass writes, `update`, `delete`
    and `forceDelete` use the connection of `baseQuery()`. `create` uses the connection of the model. Nested
-   calls become savepoints, and Laravel handles deadlocks. An exception rolls back and is rethrown. A rollback
+   calls become savepoints, and Laravel handles deadlocks. A write that spans several repositories is atomic only
+   inside one transaction on one connection. Open it in the service. There is no guarantee across connections. An exception rolls back and is rethrown. A rollback
    error doesn't hide the original exception.
 5. **Callback.** It runs after the operation, inside the transaction. For mass writes it receives the number of
-   affected rows, including 0. Returning `false` strictly rolls back, and the method returns `false`. For by-ID
-   writes it receives the model. A rolled-back `create()` returns `null`.
+   affected rows, including 0. If the callback returns exactly `false`, the transaction rolls back and the method returns `false`. `null` and
+   `0` don't roll back. For single-record writes it receives the model. A rolled-back `create()` returns `null`.
 6. **Locked keys.** Inside the transaction the repository first runs `SELECT <PK> ... FOR UPDATE` over
    `baseQuery()` plus the criteria. It reads through `toBase()`, so it hydrates no models and fires no
    `retrieved` event. The statement then runs over `baseQuery()` plus those keys, without applying the criteria
@@ -269,16 +273,16 @@ events, write row by row with `create` and `update`, or add a service method. Tw
 
 - `updated_at`: Eloquent adds it on `update`, `increment` and `decrement` when the model has timestamps and you
   didn't pass a value. The package adds nothing itself. You can pass `updated_at` yourself only if it is in
-  `$fillable`. Eloquent runs `updated_at` through the model's cast.
+  `$fillable`. When Eloquent adds `updated_at` itself, it runs the value through the model's cast. A value you pass
+  goes to SQL unchanged.
 - `deleteFor` on a `SoftDeletes` model soft-deletes. Rows stay, `updated_at` is updated, and already deleted rows
   aren't touched. Permanent deletion needs `forceDelete()` by ID. `withTrashed()` in `baseQuery()` makes
   `deleteFor` reach deleted rows, but it doesn't make the deletion permanent.
 
 ## Return policy for models
 
-Lists always go through the mapper. A single model may leave the repository from the by-ID operations (`find`,
-`create`). Any other method that returns models (a list or chunks) must be an explicitly named method with a
-documented reason. DTOs are plain `readonly` classes without models or hidden queries. The mapper normalizes
+Lists always go through the mapper. We recommend that a single model leaves the repository only from `find` and `create`, and that any other method
+returning models (a list or chunks) is explicitly named and documents why. DTOs are plain `readonly` classes without models or hidden queries. The mapper normalizes
 dates explicitly.
 
 **Mapper convention.** Pass a first-class callable of a static factory called `fromModel(TModel $m)`, with a
@@ -286,7 +290,7 @@ concrete parameter type: `OrderRow::fromModel(...)`. Use `fromReadRow(...)` when
 Don't name it `from`. Spatie Laravel Data, for example, has a magic `Data::from(mixed ...$payloads)` that accepts
 anything, so PHPStan sees a weak type instead of `Closure(TModel): TResult`.
 
-Nothing enforces this policy. `TResult` may be a `Model`.
+Nothing enforces this. `TResult` may be a `Model`.
 
 ## Services
 
@@ -304,7 +308,7 @@ Nothing enforces this policy. `TResult` may be a `Model`.
   repository method outside the interface, such as `updateFor`, throws `BadMethodCallException`. A class instead
   of an interface, a repository that doesn't implement the interface, and an interface with a write method name
   (`updateFor`, `incrementFor`, `decrementFor`, `deleteFor`, `create`, `update`, `delete`, `forceDelete`) throw
-  `LogicException` on the first call. There is no mode where an empty list allows everything.
+  `LogicException` on the first call. There is no mode where an empty list allows everything. The write-name check ignores case.
 - PHPStan takes signatures from `@mixin`. A method outside `@mixin` is `method.notFound`, even though `__call`
   exists. The runtime doesn't check that `@mixin` matches `delegatedContract()`. Code review does.
 - The name check isn't a read-only guarantee. `updateStatus` and `save` pass it. A private or protected service

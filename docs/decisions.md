@@ -23,8 +23,7 @@ We rejected one callback for conditions, `select`, `with` and sorting. It can't 
 ## Real methods, not `__call()`
 
 Criteria are classes with real methods that apply immediately. This removes string dispatch and the gap between
-docblocks and runtime. A repeated call adds another `AND` condition. There is no other behavior with immediate
-application.
+docblocks and runtime. Each call adds its condition at once, so calling a method twice adds two `AND` conditions.
 
 We rejected `@method` and `__call()` criteria, and a callback format that mixes two protocols.
 
@@ -47,7 +46,7 @@ place of the ones we removed).
 ## All four templates are explicit
 
 The templates are `TModel`, `TBuilder of Builder<TModel>`, `TCriteria of Criteria<TBuilder>` and
-`TSort of Sorting = NoSorting`. PHPStan 2.2.5 ignores defaults that refer to other templates.
+`TSort of Sorting = NoSorting`. PHPStan ignored defaults that refer to other templates.
 `TBuilder = Builder<TModel>` and `TCriteria = NoCriteria<TBuilder>` resolved from their bounds
 (`Builder<Model>`), not from the `TModel` you pass. A repository over a concrete model then failed with
 `generics.notSubtype`. With explicit parameters there are no errors. Only `TSort` keeps a default, because it
@@ -107,8 +106,8 @@ We rejected the enum, keeping both mechanisms, and sorting inside `Criteria`. A 
 
 ## Results: DTO by default
 
-A mapper turns each model into a DTO, a scalar or `null`. A single model may leave the repository only from by-ID
-operations. Other methods that return models must be named for it.
+A mapper turns each model into a DTO, a scalar or `null`. We recommend that a single model leaves the repository only from `find()` and `create()`. Other methods that
+return models should be named for it. Nothing enforces this.
 
 We rejected array hydration (`toArray()` then `fromArray()`). It loses casts, such as UTC dates or an `array` cast.
 We also rejected `Collection<int, TModel>` as the default result, a mandatory abstract DTO and a shared

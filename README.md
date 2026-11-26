@@ -23,7 +23,7 @@ can't guarantee anything.
 ## The solution
 
 You describe what callers may do with ordinary PHP classes. PHPStan checks the calls, and the repository
-checks the rest at runtime before it sends any SQL.
+checks the rest at runtime, most of it before any SQL.
 
 - **Criteria** are classes with one method per allowed filter. They add `WHERE` conditions and nothing else.
 - **Sorting** is a class with one method per allowed column. It adds `ORDER BY` and nothing else.
@@ -214,7 +214,7 @@ $changed = $orders->updateFor(
     static fn (OrderCriteria $c) => $c->accountId(7)->status('new'),
     ['status' => 'paid'],
 );
-// int: the number of changed rows
+// int: affected rows (changed rows on MySQL, matched rows on SQLite)
 
 $orders->updateFor(static fn (OrderCriteria $c) => $c->status(null), ['status' => 'paid']);
 // throws EmptyCriteriaForWrite before any SQL
@@ -223,7 +223,7 @@ $orders->updateFor(static fn (OrderCriteria $c) => $c->accountId(7), ['total' =>
 // throws NonFillableColumns: `total` isn't in $fillable
 ```
 
-Single-record writes go by primary key: `create()`, `update()`, `delete()` and `forceDelete()`.
+Single-record writes are `create()`, which takes attributes, and `update()`, `delete()` and `forceDelete()`, which take a primary key.
 
 ## Concepts
 
@@ -286,8 +286,9 @@ The mapper turns a model into your result. We recommend a static `fromModel(Orde
 as a first-class callable (`OrderRow::fromModel(...)`). Don't name it `from`. Spatie Laravel Data, for example,
 has a magic `from()` that accepts anything, so PHPStan loses the type.
 
-Lists always go through the mapper. A single model leaves the repository only from the by-ID operations
-`find()` and `create()`. Any other method that returns models must say so in its name and docblock.
+We recommend that lists always go through the mapper, and that a single model leaves the repository only from
+`find()` and `create()`. A method that returns models otherwise should say so in its name and docblock.
+The package doesn't enforce this.
 
 ### Criteria and query classes
 
@@ -367,6 +368,8 @@ Query methods take strict parameters without `null`, because a query method alwa
 
 More conventions:
 
+- A filter the scenario requires takes a non-nullable parameter, so a missing value is a type error and not a
+  silently wider result.
 - An optional filter takes `null` and adds nothing. A filter that means "is NULL" gets its own method, for example
   `withoutPayer()`.
 - Call `where()` with `null` and you get Laravel's behavior (`IS NULL`). That is why "is NULL" deserves an
@@ -385,6 +388,9 @@ PHPStan can't see what a criteria method does inside. So the repository snapshot
 runs your criteria closure and compares afterwards. If a method changed anything except `WHERE`, you get a
 `LogicException` before SQL. Sorting gets the same check for `ORDER BY`. The check runs in production too.
 It isn't a sandbox. It can't stop SQL that your own method executes.
+
+We recommend a test that calls every public method of your criteria and sorting classes once. A violation then
+fails in CI and not in production. The package's own fixtures have such tests.
 
 ### Pagination and grouping
 
@@ -431,11 +437,11 @@ protected function baseQuery(): Builder
 Reads, `find()` and writes look records up through `baseQuery()`, so a record outside the scope counts as not
 found. A scoped write also checks afterwards that the changed rows are still visible through the scope.
 Otherwise it rolls back and throws `WriteEscapesScope`. `create()` runs the same check on the new record.
-`baseQuery()` must not contain a `JOIN`.
+`baseQuery()` must not contain a `JOIN` or a `groupBy`.
 
 ### Writes
 
-`WritableRepository` adds mass writes and by-ID writes. Mass writes take criteria:
+`WritableRepository` adds mass writes and single-record writes. Mass writes take criteria:
 
 | Method | Notes |
 |---|---|
@@ -444,7 +450,7 @@ Otherwise it rolls back and throws `WriteEscapesScope`. `create()` runs the same
 | `decrementFor(...)` | Same as `incrementFor()`. |
 | `deleteFor($criteria, ?Closure $callback = null)` | Soft-deletes when the model uses `SoftDeletes`. |
 
-By-ID writes are `create(array $attributes, $callback)`, `update(int $id, array $attributes, $callback)`,
+Single-record writes are `create(array $attributes, $callback)`, `update(int $id, array $attributes, $callback)`,
 `delete(int $id, $callback)` and `forceDelete(int $id, $callback)`.
 
 The guards:
@@ -456,7 +462,7 @@ The guards:
   Anything else throws `NonIncrementableColumn`.
 - Every write runs in a transaction. An exception rolls it back and is rethrown.
 - The `$callback` runs inside the transaction after the write. It receives the affected row count, or the model
-  for by-ID writes. Return `false` to roll back. A rolled-back `create()` returns `null`, and the other writes
+  for single-record writes. Return `false` to roll back. A rolled-back `create()` returns `null`, and the other writes
   return `false`.
 - Mass writes first lock the matching primary keys (`SELECT id ... FOR UPDATE`), then write by those keys.
   [docs/contract.md](docs/contract.md#mass-writes) explains why.
@@ -472,6 +478,7 @@ exactly the reads the service exposes:
 
 ```php
 use Breekacho0\EloquentRepository\Concerns\DelegatesToContract;
+use Closure;
 use Breekacho0\EloquentRepository\Query\PageResult;
 
 interface OrderReadsInterface
@@ -530,11 +537,14 @@ Your form fields can keep the same names as the filters. A form request holds an
 a criteria call, and the same for sort values. This is plain Laravel and not part of the package:
 
 ```php
+use Breekacho0\EloquentRepository\Query\Direction;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 final class OrdersTableRequest extends FormRequest
 {
+    /** @return array<string, list<mixed>> */
     public function rules(): array
     {
         return [
@@ -550,8 +560,10 @@ final class OrdersTableRequest extends FormRequest
     public function criteria(): Closure
     {
         $map = [
-            'status' => static fn (OrderCriteria $c, string $v) => $c->status($v),
-            'account_ids' => static fn (OrderCriteria $c, array $v) => $c->accountIds(array_map('intval', $v)),
+            'status' => static fn (OrderCriteria $c, mixed $v) => $c->status(is_string($v) ? $v : null),
+            'account_ids' => static fn (OrderCriteria $c, mixed $v) => $c->accountIds(
+                is_array($v) ? array_values(array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $v)) : [],
+            ),
         ];
         $input = $this->safe()->only(array_keys($map)); // validated and known fields only
 
@@ -565,10 +577,12 @@ final class OrdersTableRequest extends FormRequest
     /** @return Closure(OrderSorting): mixed */
     public function sorting(): Closure
     {
-        $apply = self::sorts()[$this->validated('sort', 'id')];
+        $sorts = self::sorts();
+        $apply = $sorts[$this->string('sort', 'id')->value()] ?? $sorts['id'];
         $direction = $this->enum('direction', Direction::class) ?? Direction::Desc;
 
-        return static fn (OrderSorting $s) => $apply($s, $direction);
+        // id last: a stable page order when the sorted values repeat
+        return static fn (OrderSorting $s) => $apply($s, $direction)->id(Direction::Desc);
     }
 
     /** @return array<string, Closure(OrderSorting, Direction): OrderSorting> */
@@ -582,10 +596,11 @@ final class OrdersTableRequest extends FormRequest
 ```
 
 The example needs `accountIds(array $ids)` on `OrderCriteria`, which calls `$this->whereIn('account_id', $ids)`.
-PHPStan at level max wants the request values narrowed before the calls. The example leaves that out for brevity.
 
-A new filter takes one rule and one map line. Each line calls a real method, so PHPStan checks the call. Convert
-the value in the map (to an enum, a date or a list of integers), so criteria never see raw request strings.
+A new filter takes one rule and one map line. Each line calls a real method, so PHPStan checks the call. Narrow
+and convert the value in the map (to a string, an enum, a date or a list of integers), so criteria never see raw
+request values. If a command or an export needs the same filters outside HTTP, move the map to a service and let
+the request pass it a validated array.
 
 Don't call a criteria method by the field name, like `$c->{$field}($value)`. PHPStan can't see it, the values stay
 strings, and anyone can call any public criteria method from the browser, `anyOf()` included.
@@ -598,9 +613,9 @@ Decide what an empty selection means. A missing field means "no filter", but an 
 [docs/contract.md](docs/contract.md#known-limitations) has the full list with reasons. These are the ones you
 are most likely to meet:
 
-- **`baseQuery()` must have no `JOIN`.** Mass writes, by-ID writes and `chunkByCursor()` assume at most one row
-  per primary key. The scope check doesn't detect a `JOIN`, `from()`, `fromSub()` or `having` in `baseQuery()`
-  and silently skips itself.
+- **`baseQuery()` must have no `JOIN` or `groupBy`.** Writes and `chunkByCursor()` assume at most one row per
+  primary key. The scope check doesn't detect a `JOIN`, `from()`, `fromSub()` or `having` in `baseQuery()` and
+  silently skips itself.
 - **Mass writes lock rows and load keys into memory.** Each one costs an extra `SELECT ... FOR UPDATE`, and all
   matching keys sit in PHP memory.
 - **Mass writes skip events and casts.** See [Writes](#writes).

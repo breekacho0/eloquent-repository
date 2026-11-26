@@ -11,7 +11,7 @@ segments, paths, loads and the metadata cache belong there, not here.
   mappers. Let a service combine two independent reads.
 - Pick the base class by need. Use `Repository` for reads and `WritableRepository` only when something writes.
 - Declare the types once, in `@extends Repository<TModel, TBuilder, TCriteria, TSort>` (or `WritableRepository`).
-  You must pass `TBuilder` and `TCriteria`. A repository without criteria passes `NoCriteria<Builder<Model>>`. A
+  You must pass `TBuilder` and `TCriteria`. A repository without criteria passes `NoCriteria<Builder<YourModel>>`. A
   repository without sorting leaves `TSort` out.
 - Put the SQL of a condition inside the criteria method, over a plain `Builder<TModel>`. Add a query class only
   when a second place needs the same condition. Then the criteria delegate to it.
@@ -26,17 +26,19 @@ segments, paths, loads and the metadata cache belong there, not here.
 - Map form input with an explicit map from field to criteria call. Don't call methods by a string from the
   request.
 - Pass a first-class callable `Dto::fromModel(...)` as the mapper. Don't name it `from`.
-- Return DTOs, scalars or `null`. A model may leave the repository only from `find()` and `create()`, or from a
-  method that is named and documented for it.
+- Return DTOs, scalars or `null`. We recommend that a model leaves the repository only from `find()` and
+  `create()`, or from a method that is named and documented for it.
 - Put the keys needed to attach a relation into the projection columns. Otherwise you get `MissingRelationKey`.
-- Keep `baseQuery()` free of `JOIN`, `from()`, `fromSub()` and `having`. Mass writes, by-ID writes and
-  `chunkByCursor()` assume one row per primary key, and the scope check doesn't see those clauses.
+- Keep `baseQuery()` free of `JOIN`, `groupBy`, `from()`, `fromSub()` and `having`. Writes and
+  `chunkByCursor()` assume one row per primary key, and the scope check doesn't see `JOIN`, `from()`, `fromSub()`
+  or `having`.
 - Mass writes don't fire model events and don't apply casts. Use `create()` and `update()` or a service method if you
   need events.
 - Give a service a narrow read interface and use `DelegatesToContract`, with `@mixin` of the same interface. Put no
   write method in that interface. Write through explicit service methods.
 - Open the database transaction around several repositories in the service, not in a repository. A repository
-  locks only its own root rows.
+  locks only its own root rows, and atomicity across repositories needs one connection.
+- For a read under a lock, write a named method over the protected `matching()`. `matchingFor()` has no lock option.
 
 ## Working on the package
 
