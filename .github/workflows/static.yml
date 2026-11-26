@@ -1,0 +1,36 @@
+name: static
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  static:
+    name: PHPStan and Pint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite
+          coverage: none
+
+      - name: Allow Laravel 11 (flagged by security advisories)
+        run: composer config audit.block-insecure false
+
+      - name: Install dependencies (Laravel 11)
+        run: |
+          composer require "illuminate/database:^11.27.1" "illuminate/support:^11.27.1" --no-update --no-interaction
+          composer require "orchestra/testbench:^9.0" --dev --no-update --no-interaction
+          composer update --prefer-dist --no-interaction --no-progress -W
+
+      - name: PHPStan
+        run: composer analyse
+
+      - name: Pint
+        run: vendor/bin/pint --test
