@@ -65,7 +65,7 @@ final class DelegatesToContractTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('updateFor');
 
-        // @phpstan-ignore method.notFound
+        // @phpstan-ignore method.notFound (updateFor() is deliberately not declared on the service)
         $service->updateFor(static fn (CriteriaOrderCriteria $c): CriteriaOrderCriteria => $c, ['status' => 'paid']);
     }
 
@@ -78,7 +78,7 @@ final class DelegatesToContractTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('updateFor');
 
-        // @phpstan-ignore method.notFound
+        // @phpstan-ignore method.notFound (updateFor() is deliberately not declared on the service)
         (new CriteriaOrderStatusService($repository))->updateFor(static fn (): null => null, ['status' => 'paid']);
     }
 

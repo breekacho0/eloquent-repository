@@ -30,8 +30,8 @@ segments, paths, loads and the metadata cache belong there, not here.
   `create()`, or from a method that is named and documented for it.
 - Put the keys needed to attach a relation into the projection columns. Otherwise you get `MissingRelationKey`.
 - Keep `baseQuery()` free of `JOIN`, `groupBy`, `from()`, `fromSub()` and `having`. Writes and
-  `chunkByCursor()` assume one row per primary key, and the scope check doesn't see `JOIN`, `from()`, `fromSub()`
-  or `having`.
+  `chunkByCursor()` assume one row per primary key, and the scope check isn't reliable with `JOIN`, `from()`,
+  `fromSub()` or `having`.
 - Mass writes don't fire model events and don't apply casts. Use `create()` and `update()` or a service method if you
   need events.
 - Give a service a narrow read interface and use `DelegatesToContract`, with `@mixin` of the same interface. Put no

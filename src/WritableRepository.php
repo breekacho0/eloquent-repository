@@ -374,7 +374,8 @@ abstract class WritableRepository extends Repository
      * that baseQuery() removed (`withTrashed()`, `withoutGlobalScope()`), so a removed and an added WHERE do not
      * cancel each other out. The queries are compared after toBase(): first the number of WHEREs (withGlobalScope from baseQuery() gives
      * more), then, if equal, the SQL and the bindings (a model scope replaced by another with the same number of WHEREs).
-     * JOIN, from/fromSub and having are not detected, and the scope protection is silently skipped in that case.
+     * A JOIN, from()/fromSub() or having also changes the SQL, so it counts as a scope and the checks run. Their
+     * result is unreliable then: a JOIN counts joined rows, not root rows. Keep baseQuery() WHERE-only.
      */
     private function isScoped(): bool
     {

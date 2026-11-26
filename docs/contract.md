@@ -102,7 +102,8 @@ public `where()` or `by()` would let callers filter and sort by any column.
 `whereExists` or `whereHasPath()`.
 
 A nested group doesn't enforce this by itself. Laravel keeps only the `WHERE` conditions and eager loads from the
-group. It silently drops the rest, such as a `join` or a `select`. So `Repository::applyCriteria()` checks the whole group at runtime. It takes a
+group. It silently drops the rest, such as a `join` or a `select`. So `Repository::applyCriteria()` checks the whole
+group at runtime. It takes a
 snapshot before the callback and calls `QueryStateGuard::assertOnlyWhereChanged()` after it. Any other change,
 including `with()`, a scope change or a `join`, throws `LogicException('Criteria changed non-WHERE query state "..."')`
 in every environment.
@@ -238,10 +239,11 @@ forceDelete(int $id, ?Closure $callback = null): bool
 4. **Transaction.** The write runs through `ConnectionInterface::transaction()`. Mass writes, `update`, `delete`
    and `forceDelete` use the connection of `baseQuery()`. `create` uses the connection of the model. Nested
    calls become savepoints, and Laravel handles deadlocks. A write that spans several repositories is atomic only
-   inside one transaction on one connection. Open it in the service. There is no guarantee across connections. An exception rolls back and is rethrown. A rollback
-   error doesn't hide the original exception.
+   inside one transaction on one connection. Open it in the service. There is no guarantee across connections. An exception rolls back and is rethrown. A
+   rollback error doesn't hide the original exception.
 5. **Callback.** It runs after the operation, inside the transaction. For mass writes it receives the number of
-   affected rows, including 0. If the callback returns exactly `false`, the transaction rolls back and the method returns `false`. `null` and
+   affected rows, including 0. If the callback returns exactly `false`, the transaction rolls back and the method
+   returns `false`. `null` and
    `0` don't roll back. For single-record writes it receives the model. A rolled-back `create()` returns `null`.
 6. **Locked keys.** Inside the transaction the repository first runs `SELECT <PK> ... FOR UPDATE` over
    `baseQuery()` plus the criteria. It reads through `toBase()`, so it hydrates no models and fires no
@@ -260,8 +262,8 @@ forceDelete(int $id, ?Closure $callback = null): bool
 8. **Scope detection.** The repository has a scope when `baseQuery()->toBase()` differs from
    `newQuery()->withoutGlobalScopes(<scopes baseQuery() removed>)->toBase()`. More `WHERE`s means a scope. With an
    equal number, the SQL and the bindings are compared. So `withGlobalScope` and `withTrashed()` plus a `WHERE`
-   count as a scope. A `JOIN`, `from`/`fromSub` or `having` in `baseQuery()` isn't detected, and the scope
-   checks are skipped silently.
+   count as a scope. A `JOIN`, `from`/`fromSub` or `having` in `baseQuery()` also counts as a scope, so the
+   scope checks run. They are unreliable then: a `JOIN` counts joined rows, not root rows.
 9. **Row lock on single writes.** `update`, `delete` and `forceDelete` read the target in the transaction with
    `lockForUpdate()` and `select(table.*)`. `forceDelete` also finds soft-deleted rows, but only inside the
    scope. A record outside the scope is "not found".
@@ -281,8 +283,9 @@ events, write row by row with `create` and `update`, or add a service method. Tw
 
 ## Return policy for models
 
-Lists always go through the mapper. We recommend that a single model leaves the repository only from `find` and `create`, and that any other method
-returning models (a list or chunks) is explicitly named and documents why. DTOs are plain `readonly` classes without models or hidden queries. The mapper normalizes
+Lists always go through the mapper. We recommend that a single model leaves the repository only from `find` and `create`, and that any other
+method returning models (a list or chunks) is explicitly named and documents why. DTOs are plain `readonly`
+classes without models or hidden queries. The mapper normalizes
 dates explicitly.
 
 **Mapper convention.** Pass a first-class callable of a static factory called `fromModel(TModel $m)`, with a
@@ -380,8 +383,10 @@ rethrows the `DeadlockException`, with the original exception as `previous`, int
 
 **Scope detection**
 
-- A `JOIN`, `from`/`fromSub` or `having` in `baseQuery()` isn't detected, and the `WriteEscapesScope` check is
-  skipped silently. Non-`WHERE` differences can produce a false positive "scope". That is stricter, so it is safe.
+- A `JOIN`, `from`/`fromSub` or `having` in `baseQuery()` counts as a scope, so the `WriteEscapesScope` check
+  runs. With a `JOIN` it counts joined rows, not root rows. Laravel may not compile a write over `fromSub()` or
+  `having` at all. A false positive "scope" is stricter, so it is safe.
+- `baseQuery()` must have no `JOIN` or `groupBy`. Writes and `chunkByCursor()` assume one row per primary key.
 
 **Eloquent and tests**
 

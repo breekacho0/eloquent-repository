@@ -100,7 +100,7 @@ abstract class Criteria
                 QueryStateGuard::assertOnlyWhereChanged($before, $nested);
 
                 if (! QueryStateGuard::hasWhereChanges($before, $nested)) {
-                    // Keys are always ints: anyOf() is not documented for named-argument spreading.
+                    // Keys are ints for positional calls; named-argument spreading is not supported.
                     throw EmptyCriteriaBranch::at($index); // @phpstan-ignore argument.type
                 }
 

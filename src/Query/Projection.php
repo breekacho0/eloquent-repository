@@ -43,7 +43,7 @@ final readonly class Projection
     }
 
     /**
-     * PHPStan rejects a load from a foreign root; mixed roots at level 5
+     * PHPStan rejects a load from a foreign root; mixed roots
      * pass as "maybe" and are rejected at runtime by the root check in RelationLoads before SQL.
      *
      * @template TLoad of Model

@@ -48,13 +48,14 @@ The package has no service provider and no config file.
 ## Installation
 
 The packages aren't on Packagist yet. Composer ignores the `repositories` of a dependency, so your
-`composer.json` needs a `vcs` entry for both packages:
+`composer.json` needs a `vcs` entry for both packages. The `no-api` option makes Composer clone with git, because
+the GitHub API rate-limits anonymous requests.
 
 ```json
 {
     "repositories": [
-        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-relation-paths"},
-        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-repository"}
+        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-relation-paths", "no-api": true},
+        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-repository", "no-api": true}
     ]
 }
 ```
@@ -287,7 +288,7 @@ as a first-class callable (`OrderRow::fromModel(...)`). Don't name it `from`. Sp
 has a magic `from()` that accepts anything, so PHPStan loses the type.
 
 We recommend that lists always go through the mapper, and that a single model leaves the repository only from
-`find()` and `create()`. A method that returns models otherwise should say so in its name and docblock.
+`find()` and `create()`. A method that returns models otherwise must say so in its name and docblock.
 The package doesn't enforce this.
 
 ### Criteria and query classes
@@ -595,7 +596,8 @@ final class OrdersTableRequest extends FormRequest
 }
 ```
 
-The example needs `accountIds(array $ids)` on `OrderCriteria`, which calls `$this->whereIn('account_id', $ids)`.
+The example needs `accountIds()` on `OrderCriteria`. It takes `@param list<int> $ids` and calls
+`$this->whereIn('account_id', $ids)`.
 
 A new filter takes one rule and one map line. Each line calls a real method, so PHPStan checks the call. Narrow
 and convert the value in the map (to a string, an enum, a date or a list of integers), so criteria never see raw
@@ -614,8 +616,8 @@ Decide what an empty selection means. A missing field means "no filter", but an 
 are most likely to meet:
 
 - **`baseQuery()` must have no `JOIN` or `groupBy`.** Writes and `chunkByCursor()` assume at most one row per
-  primary key. The scope check doesn't detect a `JOIN`, `from()`, `fromSub()` or `having` in `baseQuery()` and
-  silently skips itself.
+  primary key. A `JOIN`, `from()`, `fromSub()` or `having` counts as a scope, so the scope check runs. With a
+  `JOIN` it counts joined rows, and Laravel may not compile a write over `fromSub()` or `having` at all.
 - **Mass writes lock rows and load keys into memory.** Each one costs an extra `SELECT ... FOR UPDATE`, and all
   matching keys sit in PHP memory.
 - **Mass writes skip events and casts.** See [Writes](#writes).

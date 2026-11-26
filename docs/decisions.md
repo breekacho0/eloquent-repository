@@ -106,8 +106,8 @@ We rejected the enum, keeping both mechanisms, and sorting inside `Criteria`. A 
 
 ## Results: DTO by default
 
-A mapper turns each model into a DTO, a scalar or `null`. We recommend that a single model leaves the repository only from `find()` and `create()`. Other methods that
-return models should be named for it. Nothing enforces this.
+A mapper turns each model into a DTO, a scalar or `null`. We recommend that a single model leaves the repository only from `find()` and `create()`.
+Other methods that return models must be named for it. Nothing enforces this.
 
 We rejected array hydration (`toArray()` then `fromArray()`). It loses casts, such as UTC dates or an `array` cast.
 We also rejected `Collection<int, TModel>` as the default result, a mandatory abstract DTO and a shared
@@ -165,7 +165,7 @@ workaround to every consumer.
 The repository has a scope when `baseQuery()->toBase()` narrows `newQuery()->withoutGlobalScopes(<scopes that
 baseQuery() removed>)->toBase()`. It compares the `WHERE` count first and the SQL and bindings when the counts are
 equal. A simpler comparison missed the case where `baseQuery()` removed a global scope and added its own `WHERE`
-(`withTrashed()` plus a condition). `JOIN`, `from` and `having` aren't detected. An explicit scope contract for
+(`withTrashed()` plus a condition). `JOIN`, `from` and `having` count as a scope, but the check isn't reliable with them. An explicit scope contract for
 writes was considered and deferred.
 
 ## `modelClass()` comes from `newQuery()`
