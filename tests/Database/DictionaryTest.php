@@ -15,7 +15,6 @@ use Breekacho0\EloquentRepository\Tests\Fixtures\Criteria\CriteriaOrderSorting;
 use Breekacho0\EloquentRepository\Tests\Fixtures\Criteria\ScopedCriteriaOrderRepository;
 use Breekacho0\EloquentRepository\Tests\TestCase;
 use Breekacho0\RelationPaths\RelationLoad;
-use Breekacho0\RelationPaths\RelationPath;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -68,10 +67,24 @@ final class DictionaryTest extends TestCase
             $table->unsignedBigInteger('order_id');
         });
         DB::table('payment_attempts')->insert(['id' => 1, 'order_id' => 1]);
-        $projection = Projection::columns('id')->with(RelationLoad::of(RelationPath::from(CriteriaOrder::class, CriteriaOrderRelations::paymentAttempts()))->columns('id', 'order_id'));
+        $projection = Projection::columns('id')->with(RelationLoad::of(CriteriaOrderRelations::paymentAttempts())->columns('id', 'order_id'));
 
         $counts = (new CriteriaOrderRepository)->all($projection, static fn (CriteriaOrder $o): int => $o->paymentAttempts->count(), static fn (CriteriaOrderSorting $s): CriteriaOrderSorting => $s->id(Direction::Asc));
 
         self::assertSame([1, 0, 0, 0], $counts);
+    }
+
+    public function test_all_loads_a_segment_passed_directly(): void
+    {
+        Schema::create('payment_attempts', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+        });
+        DB::table('payment_attempts')->insert([['id' => 1, 'order_id' => 1], ['id' => 2, 'order_id' => 1]]);
+        $projection = Projection::columns('id')->with(CriteriaOrderRelations::paymentAttempts());
+
+        $counts = (new CriteriaOrderRepository)->all($projection, static fn (CriteriaOrder $o): int => $o->paymentAttempts->count(), static fn (CriteriaOrderSorting $s): CriteriaOrderSorting => $s->id(Direction::Asc));
+
+        self::assertSame([2, 0, 0, 0], $counts);
     }
 }

@@ -14,7 +14,6 @@ use Breekacho0\EloquentRepository\Tests\Fixtures\Criteria\CriteriaOrderRepositor
 use Breekacho0\EloquentRepository\Tests\Fixtures\NoSqlModelConnection;
 use Breekacho0\RelationPaths\Exceptions\MissingRelationKey;
 use Breekacho0\RelationPaths\RelationLoad;
-use Breekacho0\RelationPaths\RelationPath;
 use Closure;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,7 +40,7 @@ final class FilterableReadTest extends TestCase
     public function test_projection_with_missing_relation_key_throws_before_sql(): void
     {
         $projection = Projection::columns('status')->with(
-            RelationLoad::of(RelationPath::from(CriteriaOrder::class, CriteriaOrderRelations::paymentAttempts()))->columns('order_id'),
+            RelationLoad::of(CriteriaOrderRelations::paymentAttempts())->columns('order_id'),
         );
 
         $this->expectException(MissingRelationKey::class);

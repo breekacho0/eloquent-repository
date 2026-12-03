@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Breekacho0\EloquentRepository\Query;
 
 use Breekacho0\RelationPaths\RelationLoad;
+use Breekacho0\RelationPaths\RelationLoadable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * The root columns and the relations to load. An empty column list means all columns.
  *
- * @template-covariant TModel of Model
+ * TModel is contravariant: Projection<Post> applies to Post and its subclasses. Projection<Model> has no loads and applies to every model.
+ *
+ * @template-contravariant TModel of Model
  */
 final readonly class Projection
 {
@@ -21,39 +24,45 @@ final readonly class Projection
     private function __construct(private array $columns, private array $loads) {}
 
     /**
-     * @return Projection<never>
+     * @return Projection<Model>
      */
     public static function all(): self
     {
-        /** @var Projection<never> $projection */
+        /** @var Projection<Model> $projection */
         $projection = new self([], []);
 
         return $projection;
     }
 
     /**
-     * @return Projection<never>
+     * @return Projection<Model>
      */
     public static function columns(string ...$columns): self
     {
-        /** @var Projection<never> $projection */
+        /** @var Projection<Model> $projection */
         $projection = new self(array_values($columns), []);
 
         return $projection;
     }
 
     /**
-     * PHPStan rejects a load from a foreign root; mixed roots
-     * pass as "maybe" and are rejected at runtime by the root check in RelationLoads before SQL.
+     * Takes a segment, a path or a load. The result applies only where every load applies:
+     * TModel&TLoad. Unrelated roots intersect to never, and no repository accepts Projection<never>.
      *
      * @template TLoad of Model
      *
-     * @param  RelationLoad<TLoad>  ...$loads
-     * @return Projection<TModel|TLoad>
+     * @param  RelationLoadable<TLoad>  ...$loads
+     * @return Projection<TModel&TLoad>
      */
-    public function with(RelationLoad ...$loads): self
+    public function with(RelationLoadable ...$loads): self
     {
-        return new self($this->columns, array_values([...$this->loads, ...$loads]));
+        /** @var list<RelationLoad<TModel&TLoad>> $merged RelationLoad is contravariant: each load applies to TModel&TLoad */
+        $merged = array_values([
+            ...$this->loads,
+            ...array_map(static fn (RelationLoadable $load): RelationLoad => $load->toLoad(), $loads),
+        ]);
+
+        return new self($this->columns, $merged);
     }
 
     /**

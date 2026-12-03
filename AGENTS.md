@@ -28,6 +28,8 @@ segments, paths, loads and the metadata cache belong there, not here.
 - Pass a first-class callable `Dto::fromModel(...)` as the mapper. Don't name it `from`.
 - Return DTOs, scalars or `null`. We recommend that a model leaves the repository only from `find()` and
   `create()`, or from a method that is named and documented for it.
+- Pass a segment to `Projection::with()` to load a relation with all columns. Use `RelationLoad::of(segment)` to pick
+  columns, and `then()` to chain segments. Don't build paths with `RelationPath::from()`: it's deprecated.
 - Put the keys needed to attach a relation into the projection columns. Otherwise you get `MissingRelationKey`.
 - Keep `baseQuery()` free of `JOIN`, `groupBy`, `from()`, `fromSub()` and `having`. Writes and
   `chunkByCursor()` assume one row per primary key, and the scope check isn't reliable with `JOIN`, `from()`,
@@ -46,14 +48,15 @@ segments, paths, loads and the metadata cache belong there, not here.
 composer test      # PHPUnit; database tests use in-memory SQLite, the mysql group is excluded
 composer analyse   # PHPStan level max
 composer format    # Pint
+vendor/bin/phpstan analyse -c phpstan-failures.neon.dist   # expected type failures
 ```
 
 Run all three before you finish. The MySQL smoke test needs a database:
 `DB_CONNECTION=mysql DB_HOST=... DB_DATABASE=... DB_USERNAME=... DB_PASSWORD=... vendor/bin/phpunit --group mysql`.
 You don't need it for most changes. Run it after you touch mass writes.
 
-CI runs the tests on PHP 8.3 and 8.4 against Laravel 11, 12 and 13 (lowest and stable), the MySQL group on
-Laravel 11 and 13, and PHPStan with Pint on PHP 8.3 with Laravel 11. With `--prefer-lowest` on Laravel 11, CI
+CI runs the tests on PHP 8.3, 8.4 and 8.5 against Laravel 11, 12 and 13 (lowest and stable), the MySQL group on
+Laravel 11 and 13, PHPStan, the expected-failure checks and Pint on PHP 8.3 with Laravel 11. With `--prefer-lowest` on Laravel 11, CI
 resolves 11.33.2, not the declared floor 11.27.1, because of the Testbench 9 constraint.
 
 Layout:
@@ -65,6 +68,9 @@ Layout:
 - `src/Support/QueryStateGuard.php`: the snapshot and the WHERE-only and ORDER-only checks.
 - `src/Concerns/DelegatesToContract.php`: service delegation.
 - `src/Exceptions/`: one class per refusal.
+- `tests/Type/` and `tests/TypeFailures/`: PHPStan type tests. Each line in `TypeFailures` carries a
+  `@phpstan-ignore` that must match an error, so a clean run of `phpstan-failures.neon.dist` proves every expected
+  failure still fails. Add a case there when you change the `Projection` types.
 - `tests/Fixtures/`: `CriteriaOrder*` (criteria, query class, sorting, repositories, service interfaces),
   `PaymentAttempt`, `Services/`, `StringKey/` and `MySqlSmoke/`. Use them as reference usage.
 

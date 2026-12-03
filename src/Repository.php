@@ -15,7 +15,7 @@ use Breekacho0\EloquentRepository\Query\PageResult;
 use Breekacho0\EloquentRepository\Query\Projection;
 use Breekacho0\EloquentRepository\Support\QueryStateGuard;
 use Breekacho0\RelationPaths\RelationLoad;
-use Breekacho0\RelationPaths\RelationLoads;
+use Breekacho0\RelationPaths\RelationPaths;
 use Breekacho0\RelationPaths\Support\ColumnList;
 use Closure;
 use Generator;
@@ -365,7 +365,7 @@ abstract class Repository
      */
     protected function withRelations(Builder $query, RelationLoad ...$loads): Builder
     {
-        return $query->with(RelationLoads::forModel($this->modelClass())->compile($query, ...$loads));
+        return RelationPaths::with($query, ...$loads);
     }
 
     /**

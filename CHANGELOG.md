@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - Unreleased
+
+`Projection` takes relation segments, and its model type is contravariant.
+
+### Added
+
+- `Projection::with()` accepts a segment, a path or a load (`RelationLoadable`). You can pass a segment directly,
+  without `RelationPath::from()`.
+- Type tests for `Projection` and a type-failure suite, `phpstan-failures.neon.dist`, which proves that a foreign
+  root or a subclass-only load on a parent repository still fails PHPStan.
+- PHP 8.5 in the CI matrix.
+
+### Changed
+
+- `Projection<TModel>` is contravariant. A `Projection<Order>` fits an `Order` repository and its subclasses.
+  `Projection::all()` and `Projection::columns()` return `Projection<Model>`, which fits every repository.
+- `Projection::with()` returns `Projection<TModel&TLoad>`. Loads from unrelated roots intersect to `never`, and
+  PHPStan rejects them at the call site.
+- `Repository::withRelations()` loads through `RelationPaths::with()`.
+- Requires `breekacho0/eloquent-relation-paths` ^0.2.
+
 ## [0.1.0] - 2026-11-26
 
 First release, extracted from a production Laravel application.
@@ -28,4 +49,5 @@ First release, extracted from a production Laravel application.
 
 - No changes are needed for Laravel 12 or 13.
 
+[0.2.0]: https://github.com/breekacho0/eloquent-repository/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/breekacho0/eloquent-repository/releases/tag/v0.1.0

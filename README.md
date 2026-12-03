@@ -41,7 +41,7 @@ The package was extracted from a production Laravel application.
 
 - PHP ^8.3
 - Laravel 11.27.1 or later, 12 or 13 (`illuminate/database` and `illuminate/support`)
-- `breekacho0/eloquent-relation-paths` ^0.1, installed automatically
+- `breekacho0/eloquent-relation-paths` ^0.2, installed automatically
 
 The package has no service provider and no config file.
 
@@ -61,7 +61,7 @@ the GitHub API rate-limits anonymous requests.
 ```
 
 ```bash
-composer require breekacho0/eloquent-repository:^0.1
+composer require breekacho0/eloquent-repository:^0.2
 ```
 
 Remove both `vcs` entries once the packages are on Packagist.
@@ -268,17 +268,24 @@ final class OrderRelations
 ### Projection and mapper
 
 `Projection::columns('id', 'status')` selects columns, and `Projection::all()` selects everything.
-`->with(RelationLoad ...$loads)` adds relation loads, each with its own columns:
+`->with(...)` adds relation loads. Pass a segment to load a relation with all its columns, or wrap a segment
+or a chained path in `RelationLoad::of()` to pick the columns:
 
 ```php
 use Breekacho0\RelationPaths\RelationLoad;
-use Breekacho0\RelationPaths\RelationPath;
 
-$projection = Projection::columns('id', 'status')->with(
-    RelationLoad::of(RelationPath::from(Order::class, OrderRelations::paymentAttempts()))
-        ->columns('id', 'order_id', 'status'),
-);
+$projection = Projection::columns('id', 'status')
+    ->with(OrderRelations::paymentAttempts())
+    ->with(RelationLoad::of(OrderRelations::paymentAttempts())->columns('id', 'order_id', 'status'));
 ```
+
+To load a nested relation, chain segments with `then()`:
+`OrderRelations::paymentAttempts()->then(PaymentAttemptRelations::refunds())`.
+
+`Projection` is contravariant in its model. A `Projection<Order>` is accepted by an `Order` repository and by a
+repository of an `Order` subclass. `Projection::all()` and `Projection::columns()` have no loads, so they fit every
+repository. Each `with()` narrows the type to the models where all loads apply. PHPStan rejects a load from a
+foreign root, and a subclass-only load on a parent repository.
 
 You list the keys that Eloquent needs to attach each relation, here `id` and `order_id`. If one is missing, you
 get `MissingRelationKey` before SQL instead of a silently empty relation.
@@ -334,9 +341,7 @@ final class OrderQuery extends Builder
 
     public function hasPaymentAttemptWith(string $status, string $type): static
     {
-        $path = RelationPath::from(Order::class, OrderRelations::paymentAttempts());
-
-        return $this->whereHasPath($path, static function (Builder $attempts) use ($status, $type): void {
+        return $this->whereHasPath(OrderRelations::paymentAttempts(), static function (Builder $attempts) use ($status, $type): void {
             $attempts->where('status', $status)->where('type', $type);
         });
     }
@@ -365,7 +370,7 @@ The repository then names `OrderQuery` where it named `Builder<Order>`: in `@ext
 `newQuery()`. The criteria's public methods stay the same, so callers don't change.
 
 Query methods take strict parameters without `null`, because a query method always adds its condition.
-`whereHasPath()` also checks the path against the real relations before SQL.
+`whereHasPath()` takes a segment or a path, and checks it against the real relations before SQL.
 
 More conventions:
 
@@ -642,6 +647,7 @@ composer install
 composer test      # PHPUnit; database tests use in-memory SQLite, the mysql group is excluded
 composer analyse   # PHPStan, level max
 composer format    # Pint
+vendor/bin/phpstan analyse -c phpstan-failures.neon.dist   # wrong projections must still fail
 ```
 
 The MySQL smoke test covers mass writes. It skips itself unless you point it at a database:
@@ -651,9 +657,9 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=testing \
 DB_USERNAME=root DB_PASSWORD=secret vendor/bin/phpunit --group mysql
 ```
 
-CI runs the tests on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both `--prefer-lowest` and stable
+CI runs the tests on PHP 8.3, 8.4 and 8.5 against Laravel 11, 12 and 13, with both `--prefer-lowest` and stable
 dependencies. It runs the MySQL group on MySQL 8.4 with PHP 8.3 against Laravel 11 and 13. A static job runs
-PHPStan and Pint on PHP 8.3 with Laravel 11.
+PHPStan, the expected-failure type checks (`phpstan-failures.neon.dist`) and Pint on PHP 8.3 with Laravel 11.
 
 With `--prefer-lowest` on Laravel 11, CI resolves Laravel 11.33.2, not 11.27.1, because of the Testbench 9
 constraint. The declared floor stays 11.27.1, because `eloquent-relation-paths` needs

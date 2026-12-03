@@ -23,7 +23,7 @@ All classes live in the `Breekacho0\EloquentRepository` namespace.
 | `Support\QueryStateGuard` | The runtime check behind criteria and sorting. |
 | `Exceptions\*` | One class per refusal. |
 
-Relation types (`RelationPath`, `RelationLoad` and so on) come from
+Relation types (`RelationSegment`, `RelationPath`, `RelationLoad`, `RelationPaths` and so on) come from
 [eloquent-relation-paths](https://github.com/breekacho0/eloquent-relation-paths).
 
 ## Templates
@@ -66,7 +66,7 @@ capability registry.
 - For `chunkByCursor()` the "has no criteria" refusal comes at the call, not at the first iteration. For
   `listWithTotal()` the sorting refusal comes before the count.
 - `modelClass()` comes from `newQuery()`, so you don't need to override it. `withRelations(TBuilder, RelationLoad ...$loads)`
-  and `matching($criteria)` are protected helpers for your own read methods. `matchingFor()` has no lock parameter.
+  (it calls `RelationPaths::with()`) and `matching($criteria)` are protected helpers for your own read methods. `matchingFor()` has no lock parameter.
   For a read under a lock, write a named method over `matching()`, run it inside the caller's transaction, sort it
   deterministically and pass the result through a mapper.
 - Writes exist only on `WritableRepository`. `Repository` has no `create`, `update`, `delete`, `forceDelete`,
@@ -354,11 +354,13 @@ rethrows the `DeadlockException`, with the original exception as `previous`, int
 **Types**
 
 - PHPStan can't tell a base class from a subclass in some relation-path pairs and lets them through as "maybe".
-  The runtime rejects them before SQL. This covers a subclass segment on a parent root in `from()` and `then()`,
-  and mixed roots in `Projection::with()`. See
+  The runtime rejects them before SQL. See
   [eloquent-relation-paths](https://github.com/breekacho0/eloquent-relation-paths/blob/main/docs/relation-paths.md#static-analysis-limits).
-- A hand-written docblock that narrows `RelationPath<Parent, ...>` to `RelationPath<Child, ...>` passes both
-  PHPStan and the runtime. Only the `from()` factory guarantees the root.
+- `Projection<TModel>` is contravariant. `with()` returns `Projection<TModel&TLoad>`, so a foreign root intersects
+  to `never` and no repository accepts it. One `with()` call that mixes a parent and a subclass root infers the
+  parent and rejects the subclass load, a false positive. Split it into two `with()` calls.
+- A hand-written docblock that narrows a path from a subclass root to a parent root isn't checked by PHPStan.
+  The runtime check of the root still rejects it before SQL.
 - A `class-string<Model>` root infers `Model`, and `new` on an abstract class fails with a PHP `Error` before
   SQL, not with `InvalidRelationPath`.
 - A segment consistency test catches drift between a declared segment and the model's relation. It doesn't prove
