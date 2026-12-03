@@ -269,18 +269,20 @@ final class OrderRelations
 
 `Projection::columns('id', 'status')` selects columns, and `Projection::all()` selects everything.
 `->with(...)` adds relation loads. Pass a segment to load a relation with all its columns, or wrap a segment
-or a chained path in `RelationLoad::of()` to pick the columns:
+or a chained path in `RelationLoad::of()` to pick the columns. This example loads one relation in full and
+another with chosen columns:
 
 ```php
 use Breekacho0\RelationPaths\RelationLoad;
 
 $projection = Projection::columns('id', 'status')
-    ->with(OrderRelations::paymentAttempts())
+    ->with(OrderRelations::customer())
     ->with(RelationLoad::of(OrderRelations::paymentAttempts())->columns('id', 'order_id', 'status'));
 ```
 
-To load a nested relation, chain segments with `then()`:
-`OrderRelations::paymentAttempts()->then(PaymentAttemptRelations::refunds())`.
+To load a nested relation, chain segments with `then()`, for example
+`OrderRelations::paymentAttempts()->then(PaymentAttemptRelations::refunds())`. The `customer()` and `refunds()`
+segments here are illustrative: define them like `paymentAttempts()` above.
 
 `Projection` is contravariant in its model. A `Projection<Order>` is accepted by an `Order` repository and by a
 repository of an `Order` subclass. `Projection::all()` and `Projection::columns()` have no loads, so they fit every

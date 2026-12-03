@@ -66,12 +66,13 @@ function projectionTypes(CriteriaOrderReadRepositoryInterface $orders): void
 }
 
 /*
- * Known false positive: one with() call that mixes different classes with parent and subclass roots.
- * TLoad is inferred as the union of roots (the parent), and the subclass load is rejected.
- * Workaround: split into two with() calls (shown below), each call intersects.
+ * Known false positive: one with() call that mixes a segment with a RelationLoad of a subclass root.
+ * TLoad is inferred from the segment (the parent), and the subclass load is rejected.
+ * Workaround: wrap every argument in RelationLoad::of(), or split into two with() calls (both shown below).
  */
 function knownFalsePositiveMixedWith(): void
 {
     backendRepositoryRead(Projection::all()->with(ProjPostRelations::account(), RelationLoad::of(ProjPostRelations::backendAuditors()))); // @phpstan-ignore argument.type (known false positive: mixed classes with parent and subclass roots)
+    backendRepositoryRead(Projection::all()->with(RelationLoad::of(ProjPostRelations::account()), RelationLoad::of(ProjPostRelations::backendAuditors())));
     backendRepositoryRead(Projection::all()->with(ProjPostRelations::account())->with(RelationLoad::of(ProjPostRelations::backendAuditors())));
 }

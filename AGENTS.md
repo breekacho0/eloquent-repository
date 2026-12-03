@@ -51,12 +51,13 @@ composer format    # Pint
 vendor/bin/phpstan analyse -c phpstan-failures.neon.dist   # expected type failures
 ```
 
-Run all three before you finish. The MySQL smoke test needs a database:
+Run all four before you finish. The MySQL smoke test needs a database:
 `DB_CONNECTION=mysql DB_HOST=... DB_DATABASE=... DB_USERNAME=... DB_PASSWORD=... vendor/bin/phpunit --group mysql`.
 You don't need it for most changes. Run it after you touch mass writes.
 
 CI runs the tests on PHP 8.3, 8.4 and 8.5 against Laravel 11, 12 and 13 (lowest and stable), the MySQL group on
-Laravel 11 and 13, PHPStan, the expected-failure checks and Pint on PHP 8.3 with Laravel 11. With `--prefer-lowest` on Laravel 11, CI
+Laravel 11 and 13, PHPStan, the expected-failure checks and Pint on PHP 8.3 with Laravel 11. With `--prefer-lowest` on
+Laravel 11, CI
 resolves 11.33.2, not the declared floor 11.27.1, because of the Testbench 9 constraint.
 
 Layout:

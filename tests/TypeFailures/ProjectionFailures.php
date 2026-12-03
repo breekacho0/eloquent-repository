@@ -24,7 +24,7 @@ function postRepositoryRead(Projection $projection): void {}
 
 function failures(CriteriaOrderReadRepositoryInterface $orders): void
 {
-    // P1 Mixed roots: Projection<Model>->with(Post)->with(Account) is rejected by a Post repository.
+    // P1. Mixed roots: Projection<Model>->with(Post)->with(Account) is rejected by a Post repository.
     postRepositoryRead(Projection::all()->with(ProjPostRelations::account())->with(ProjAccountRelations::posts())); // @phpstan-ignore method.unresolvableReturnType
 
     // P2. A subclass load on a parent repository.
