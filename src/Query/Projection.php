@@ -46,6 +46,19 @@ final readonly class Projection
     }
 
     /**
+     * Starts a projection from column descriptors: Projection::forModel(Order::class)->columns(OrderColumns::id()).
+     *
+     * @template TRoot of Model
+     *
+     * @param  class-string<TRoot>  $model
+     * @return ColumnProjection<TRoot>
+     */
+    public static function forModel(string $model): ColumnProjection
+    {
+        return new ColumnProjection($model);
+    }
+
+    /**
      * Takes a segment, a path or a load. The result applies only where every load applies:
      * TModel&TLoad. Unrelated roots intersect to never, and no repository accepts Projection<never>.
      *

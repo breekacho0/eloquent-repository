@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows
 
 - `Projection::with()` accepts a segment, a path or a load (`RelationLoadable`). You can pass a segment directly,
   without `RelationPath::from()`.
+- Typed column descriptors: `Column` factories (`int`, `string`, `bool`, `float`, `floatOrString`, `dateTime`,
+  `nullableArray`, `enum` and nullable variants), `Projection::forModel(Order::class)->columns(...)` and
+  `Column::from($model)`.
+  PHPStan rejects a column of a foreign model, and `ForeignColumn` and `ColumnNotSelected` fail at runtime.
 - Type tests for `Projection` and a type-failure suite, `phpstan-failures.neon.dist`, which proves that a foreign
   root or a subclass-only load on a parent repository still fails PHPStan.
 - PHP 8.5 in the CI matrix.

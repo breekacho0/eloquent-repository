@@ -300,6 +300,58 @@ We recommend that lists always go through the mapper, and that a single model le
 `find()` and `create()`. A method that returns models otherwise must say so in its name and docblock.
 The package doesn't enforce this.
 
+#### Typed columns
+
+A column descriptor names a column once, with its owner model and the type of its value. Write one catalog
+class per model. Each factory declares the value type that you get after the Eloquent cast:
+
+```php
+use Breekacho0\EloquentRepository\Query\Column;
+
+final class OrderColumns
+{
+    /** @return Column<Order, int> */
+    public static function id(): Column
+    {
+        return Column::int(Order::class, 'id');
+    }
+
+    /** @return Column<Order, OrderStatus> */
+    public static function status(): Column
+    {
+        return Column::enum(Order::class, 'status', OrderStatus::class);
+    }
+}
+```
+
+Select the columns with `Projection::forModel(Order::class)->columns(...)`. Read them in the mapper with
+`from()`:
+
+```php
+$projection = Projection::forModel(Order::class)->columns(OrderColumns::id(), OrderColumns::status());
+
+final class OrderRow
+{
+    public function __construct(public int $id, public OrderStatus $status) {}
+
+    public static function fromModel(Order $order): self
+    {
+        return new self(OrderColumns::id()->from($order), OrderColumns::status()->from($order));
+    }
+}
+```
+
+`Column::from()` reads one column of a model. It isn't the `from()` that the mapper rule above warns about.
+
+Mistakes fail in three places:
+
+- PHPStan rejects a column of another model. From level 7 it also rejects a column of a subclass in a parent projection.
+- `columns()` throws `ForeignColumn` at runtime when it gets such a column.
+- `from()` throws `ColumnNotSelected` when you read a column that the query didn't select.
+
+A JSON column takes `Column::nullableArray()` even when it is `NOT NULL`, because the `array` cast returns `null`
+for JSON it can't decode. The [contract](docs/contract.md#typed-columns) has the full list of factories and limits.
+
 ### Criteria and query classes
 
 Write the SQL of a condition inside the criteria method. That is enough for most filters. For a condition on a

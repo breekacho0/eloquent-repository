@@ -198,6 +198,31 @@ name says that the parameters belong to one record, and the singular means "at l
 Clear domain names such as `hasPaidCardPayment()` also work. We rejected a threshold like "two or more
 conditions means `has...With`". The number of `WHERE` conditions doesn't carry the meaning. No test checks names.
 
+## Typed columns take two calls
+
+You write `Projection::forModel(Order::class)->columns(OrderColumns::id())`. With one call that takes the class
+and the columns, PHPStan infers the root as a union of the class model and the column models. A foreign column
+then passes at level 5, because "maybe" is enough. We also tried a conditional type, which lets a foreign column
+among own columns through, and an invariant `TModel`, which rejects a mix of parent and subclass columns.
+In two calls the first call fixes the root, and the call checks each column against it.
+
+## Value types come from factories
+
+A column gets its value type from a factory such as `Column::int()` or `Column::nullableBool()`. We rejected one
+`Column::of()` with a value template. PHPStan can't infer a type that no parameter carries.
+
+## Typed columns cover the root only
+
+Descriptors apply to the columns of the root model. Relation loads still take column names as strings in
+`RelationLoad::columns()`. We rejected typed relation columns for now. They need the owner model of each
+relation segment, and the root case already gives the main guarantee.
+
+## JSON columns are nullable
+
+There is no `Column::array()`. The `array` cast returns `null` for JSON it can't decode, so even a `NOT NULL`
+column can read as `null`. A JSON column takes `nullableArray()`. We rejected a non-null factory that would
+promise a type the cast doesn't keep.
+
 ## Not taken from Doctrine
 
 - Doctrine Collections `Criteria`. This package has its own `Criteria` over the Eloquent builder.

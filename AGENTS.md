@@ -30,6 +30,9 @@ segments, paths, loads and the metadata cache belong there, not here.
   `create()`, or from a method that is named and documented for it.
 - Pass a segment to `Projection::with()` to load a relation with all columns. Use `RelationLoad::of(segment)` to pick
   columns, and `then()` to chain segments. Don't build paths with `RelationPath::from()`: it's deprecated.
+- Name a column once in a catalog class per model, with `Column` factories. Build projections with
+  `Projection::forModel(Order::class)->columns(...)` and read in the mapper with `OrderColumns::status()->from($order)`.
+  A JSON column takes `Column::nullableArray()` even when it is `NOT NULL`.
 - Put the keys needed to attach a relation into the projection columns. Otherwise you get `MissingRelationKey`.
 - Keep `baseQuery()` free of `JOIN`, `groupBy`, `from()`, `fromSub()` and `having`. Writes and
   `chunkByCursor()` assume one row per primary key, and the scope check isn't reliable with `JOIN`, `from()`,

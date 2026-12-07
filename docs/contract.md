@@ -15,6 +15,7 @@ All classes live in the `Breekacho0\EloquentRepository` namespace.
 | `Criteria` | Base class for filters. `WHERE` only. |
 | `Sorting` | Base class for sort options. `ORDER BY` only. |
 | `Query\Projection` | Root columns and relation loads. |
+| `Query\Column`, `Query\ColumnProjection` | Typed column descriptors. See [Typed columns](#typed-columns). |
 | `Query\Page`, `Query\PageResult` | Page request and page result. |
 | `Query\Grouping`, `Query\Aggregate`, `Query\GroupRow` | Grouping input and row access. |
 | `Query\Direction` | Enum `Asc` / `Desc`. |
@@ -350,6 +351,60 @@ Not verified on MySQL:
 A deadlock in a nested transaction isn't retried inside the savepoint. Laravel's `connection->transaction()`
 rethrows the `DeadlockException`, with the original exception as `previous`, into the outer transaction.
 
+## Typed columns
+
+A `Column<TModel, TValue>` describes one column: the owner model, the name and the type of the value you read.
+You group the descriptors of a model in a catalog class with one static method per column.
+
+**`Column`**
+
+- `TModel` is contravariant, so a column of a parent model applies to its subclasses. `TValue` is covariant.
+- You create a column only through a factory, and the factory sets `TValue`. The constructor is private.
+  Factories take `(class-string<Model> $model, string $name)`. `enum()` and `nullableEnum()` take a third
+  argument, the enum class. It only infers the type and isn't used at runtime.
+- `model()` returns the owner as `class-string<Model>`. `name()` returns the column name.
+- `from(Model $row)` reads through `getAttribute()`, so the model cast applies. A selected `NULL` reads as `null`.
+  If the column isn't among the model attributes, it throws `ColumnNotSelected`.
+
+| Factory | `TValue` |
+|---|---|
+| `int`, `nullableInt` | `int`, `int\|null` |
+| `string`, `nullableString` | `string`, `string\|null` |
+| `bool`, `nullableBool` | `bool`, `bool\|null` |
+| `float`, `nullableFloat` | `float`, `float\|null` |
+| `floatOrString` | `float\|string` |
+| `dateTime`, `nullableDateTime` | `CarbonInterface`, `CarbonInterface\|null` |
+| `nullableArray` | `array<array-key, mixed>\|null` |
+| `enum`, `nullableEnum` | `TEnum`, `TEnum\|null` (`TEnum of BackedEnum`) |
+
+There is no `array()` factory. The `array` cast returns `null` for JSON it can't decode, so a JSON column takes
+`nullableArray()` even when it is `NOT NULL`.
+
+**Value type rule.** `TValue` is the type after the Eloquent cast. If the model has no cast for the column,
+`TValue` is the type that the driver returns. With `pdo_mysql` on PHP 8.1 and later, integer columns read as
+`int`, `DOUBLE` and `FLOAT` as `float`, and `DECIMAL`, text and date columns as `string`. A nullable column takes
+the nullable factory. `dateTime()` declares `CarbonInterface`, which holds until `Date::useClass()` swaps the date
+class for a non-Carbon one.
+
+**`Projection::forModel(string $model)`** returns `ColumnProjection<TRoot>`. Its public constructor is
+`@internal`: call `forModel()`.
+
+**`ColumnProjection::columns(Column ...$columns)`** returns `Projection<TRoot>` with the column names.
+
+- The root is a class in the first call, and each column must fit `Column<TRoot, mixed>`.
+- A column of a parent applies to a subclass root. A column of a foreign model is a PHPStan error. A column of a
+  subclass of the root is an error from level 7. At runtime `columns()` throws `ForeignColumn` before any query.
+- An empty list selects all columns, like `Projection::columns()`.
+
+**Exceptions**
+
+- `ColumnNotSelected` (`LogicException`) has the public properties `column` and `model`. The message is
+  `Column "<column>" is not among the selected attributes of "<model>".`
+- `ForeignColumn` (`InvalidArgumentException`). The message is
+  `Column "<column>" of "<columnModel>" does not apply to "<root>".`
+
+[Known limitations](#known-limitations) lists the limits of typed columns.
+
 ## Known limitations
 
 **Types**
@@ -375,6 +430,17 @@ rethrows the `DeadlockException`, with the original exception as `previous`, int
   only at runtime.
 - You copy the shared-read signatures into service interfaces by hand. PHP catches a drift of native types.
   A drift of docblock generics shows up only in a type test through the service and in review.
+
+**Typed columns**
+
+- PHPStan can't prove that a column is in a given `SELECT`. `from()` checks it at runtime.
+- A subclass column in a parent projection passes PHPStan up to level 6, because a parent "may be" a
+  subclass. From level 7, PHPStan reports it (`argument.type`). Up to level 6, `ForeignColumn` rejects it at runtime.
+- The descriptor knows the original column only. After an alias (`other.id AS id`) it doesn't apply.
+- A read inside a model method (`$this->slug`) doesn't go through a descriptor.
+- A `WHERE` condition takes only the column name from a descriptor. The type of the operand can differ from the
+  type you read, so the criteria method sets it.
+- Typed columns cover the root model only. Relation loads still take column names as strings.
 
 **Criteria and the runtime check**
 
