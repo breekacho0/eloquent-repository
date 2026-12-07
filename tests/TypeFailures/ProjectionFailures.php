@@ -34,7 +34,7 @@ function failures(CriteriaOrderReadRepositoryInterface $orders): void
     $orders->matchingFor(static fn ($c) => $c, Projection::all()->with(ProjPostRelations::account()), static fn (CriteriaOrder $o): string => $o->status); // @phpstan-ignore argument.type
 
     // P4. Mixed roots in one with() call.
-    postRepositoryRead(Projection::all()->with(ProjPostRelations::account(), ProjAccountRelations::posts())); // @phpstan-ignore argument.type, argument.type
+    postRepositoryRead(Projection::all()->with(ProjPostRelations::account(), ProjAccountRelations::posts())); // @phpstan-ignore argument.type
 }
 
 // P5. Static model returns a projection with a subclass-only load.

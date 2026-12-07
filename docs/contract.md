@@ -417,10 +417,10 @@ public but `@internal`: call `forModel()`.
   The runtime rejects them before SQL. See
   [eloquent-relation-paths](https://github.com/breekacho0/eloquent-relation-paths/blob/main/docs/relation-paths.md#static-analysis-limits).
 - `Projection<TModel>` is contravariant. `with()` returns `Projection<TModel&TLoad>`, so a foreign root intersects
-  to `never` and no repository accepts it. One `with()` call that mixes a segment or a path
-  with a `RelationLoad` infers the segment's root and rejects a subclass-only load, a false positive. Wrap every
-  argument in `RelationLoad::of()`. Two separate `with()` calls also work, and they are safe for `Projection`,
-  because `with()` only collects loads and runs no SQL.
+  to `never` and no repository accepts it. PHPStan before 2.4.0 has a false positive here: one `with()` call that
+  mixes a segment or a path with a `RelationLoad` infers the segment's root and rejects a subclass-only load.
+  PHPStan 2.4.0 accepts the call. On an older version, wrap every argument in `RelationLoad::of()`. Two separate
+  `with()` calls also work, and they are safe for `Projection`, because `with()` only collects loads and runs no SQL.
 - A hand-written docblock that narrows a path from a subclass root to a parent root isn't checked by PHPStan.
   The runtime check of the root still rejects it before SQL.
 - A `class-string<Model>` root infers `Model`, and `new` on an abstract class fails with a PHP `Error` before
