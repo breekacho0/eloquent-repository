@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-07
 
 `Projection` takes relation segments, and its model type is contravariant.
 
@@ -53,5 +53,5 @@ First release, extracted from a production Laravel application.
 
 - No changes are needed for Laravel 12 or 13.
 
-[0.2.0]: https://github.com/breekacho0/eloquent-repository/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/breekacho0/eloquent-repository/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/breekacho0/eloquent-repository/releases/tag/v0.1.0
