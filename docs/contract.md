@@ -378,7 +378,11 @@ You group the descriptors of a model in a catalog class with one static method p
 | `enum`, `nullableEnum` | `TEnum`, `TEnum\|null` (`TEnum of BackedEnum`) |
 
 There is no `array()` factory. The `array` cast returns `null` for JSON it can't decode, so a JSON column takes
-`nullableArray()` even when it is `NOT NULL`.
+`nullableArray()` even when it is `NOT NULL`. Valid scalar JSON, such as `"x"` or `5`, reads as a scalar: the
+declared type assumes the column stores arrays.
+
+Use `floatOrString()` when a numeric column can read as either type, for example a `DECIMAL` column without a
+cast, or a column whose type differs between drivers.
 
 **Value type rule.** `TValue` is the type after the Eloquent cast. If the model has no cast for the column,
 `TValue` is the type that the driver returns. With `pdo_mysql` on PHP 8.1 and later, integer columns read as
@@ -386,8 +390,8 @@ There is no `array()` factory. The `array` cast returns `null` for JSON it can't
 the nullable factory. `dateTime()` declares `CarbonInterface`, which holds until `Date::useClass()` swaps the date
 class for a non-Carbon one.
 
-**`Projection::forModel(string $model)`** returns `ColumnProjection<TRoot>`. Its public constructor is
-`@internal`: call `forModel()`.
+**`Projection::forModel(string $model)`** returns `ColumnProjection<TRoot>`. The `ColumnProjection` constructor is
+public but `@internal`: call `forModel()`.
 
 **`ColumnProjection::columns(Column ...$columns)`** returns `Projection<TRoot>` with the column names.
 
